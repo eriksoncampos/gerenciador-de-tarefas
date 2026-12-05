@@ -7,11 +7,13 @@ export default function AuthForm({ onLoginSuccess }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setNotice('');
     setLoading(true);
 
     const endpoint = isLogin ? '/auth/login' : '/auth/register';
@@ -32,37 +34,38 @@ export default function AuthForm({ onLoginSuccess }) {
           onLoginSuccess(user);
         }
       } else {
-        // Se acabou de cadastrar com sucesso, muda para a tela de login e avisa o usuário
         setIsLogin(true);
-        setPassword(''); // Limpa a senha por segurança
-        alert('Conta criada com sucesso! Por favor, faça o seu login.');
+        setPassword('');
+        setNotice('Conta criada com sucesso. Faça login para continuar.');
       }
     } catch (err) {
-      // Captura mensagens de erro mais comuns ou usa uma mensagem padrão amigável
       setError(err.response?.data?.message || err.response?.data?.error || 'Ocorreu um erro. Tente novamente.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Limpa erros acumulados ao alternar entre Login e Cadastro
   const handleToggleMode = () => {
     setIsLogin(!isLogin);
     setError('');
+    setNotice('');
     setPassword('');
   };
 
   return (
     <div className="auth-container">
       <div className="auth-card">
-        <h2>{isLogin ? 'Entrar no Sistema' : 'Criar Conta'}</h2>
+        <p className="auth-eyebrow">Gerenciador de tarefas</p>
+        <h1>{isLogin ? 'Entrar no sistema' : 'Criar conta'}</h1>
         
-        {error && <div className="auth-error">{error}</div>}
+        {error && <div className="auth-error" role="alert">{error}</div>}
+        {notice && <div className="auth-notice" role="status">{notice}</div>}
 
         <form onSubmit={handleSubmit}>
           <div className="input-group">
-            <label>E-mail</label>
+            <label htmlFor="auth-email">E-mail</label>
             <input 
+              id="auth-email"
               type="email" 
               value={email} 
               onChange={(e) => setEmail(e.target.value)} 
@@ -73,8 +76,9 @@ export default function AuthForm({ onLoginSuccess }) {
           </div>
 
           <div className="input-group">
-            <label>Senha</label>
+            <label htmlFor="auth-password">Senha</label>
             <input 
+              id="auth-password"
               type="password" 
               value={password} 
               onChange={(e) => setPassword(e.target.value)} 
@@ -84,7 +88,7 @@ export default function AuthForm({ onLoginSuccess }) {
             />
           </div>
 
-          <button type="submit" disabled={loading} className="auth-button">
+          <button type="submit" disabled={loading} className="auth-button" aria-busy={loading}>
             {loading ? 'Carregando...' : (isLogin ? 'Entrar' : 'Cadastrar')}
           </button>
         </form>

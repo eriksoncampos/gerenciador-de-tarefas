@@ -1,136 +1,207 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 export default function TaskForm({ onTaskCreated }) {
+  const [isOpen, setIsOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState("Pendente");
   const [dueDate, setDueDate] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false); // Estado para evitar cliques duplicados
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [titleError, setTitleError] = useState("");
+  const [submitError, setSubmitError] = useState("");
+  const dialogRef = useRef(null);
+  const openButtonRef = useRef(null);
+  const titleRef = useRef(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (isOpen && !dialog.open) {
+      dialog.showModal();
+      titleRef.current?.focus();
+    } else if (!isOpen && dialog.open) {
+      dialog.close();
+      openButtonRef.current?.focus();
+    }
+  }, [isOpen]);
+
+  const resetForm = () => {
+    setTitle("");
+    setDescription("");
+    setStatus("Pendente");
+    setDueDate("");
+    setTitleError("");
+    setSubmitError("");
+  };
+
+  const closeDialog = () => {
+    if (!isSubmitting) {
+      setIsOpen(false);
+      resetForm();
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    // Validação básica de string vazia ou apenas espaços
+
     if (!title.trim()) {
-      return alert("O título é obrigatório");
+      setTitleError("Informe um título para a tarefa.");
+      titleRef.current?.focus();
+      return;
     }
 
     try {
       setIsSubmitting(true);
-      
-      // Criação do objeto de tarefa
-      const newTask = { 
-        title: title.trim(), 
-        description: description.trim(), 
-        status, 
-        dueDate: dueDate || null // Evita enviar string vazia para campos de data no banco
+
+      const newTask = {
+        title: title.trim(),
+        description: description.trim(),
+        status,
+        dueDate: dueDate || null,
       };
-      
-      // Aguarda a execução da requisição enviada pelo App.js
+
       await onTaskCreated(newTask);
 
-      // Limpeza do formulário apenas se der certo
-      setTitle("");
-      setDescription("");
-      setStatus("Pendente");
-      setDueDate("");
+      setIsOpen(false);
+      resetForm();
     } catch (error) {
       console.error("Erro ao submeter formulário:", error);
+      setSubmitError(
+        error.response?.data?.message ||
+          error.response?.data?.error ||
+          "Não foi possível criar a tarefa. Tente novamente."
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="card shadow-sm border-0 max-width-form mx-auto my-4">
-      <div className="card-body p-4">
-        <h4 className="card-title mb-4 fw-bold text-dark">✨ Nova Tarefa</h4>
-        <form onSubmit={handleSubmit}>
-          <div className="mb-3">
-            <label
-              htmlFor="title"
-              className="form-label fw-semibold text-secondary"
-            >
-              Título
-            </label>
+    <>
+      <button
+        ref={openButtonRef}
+        type="button"
+        className="button button-primary new-task-button"
+        onClick={() => setIsOpen(true)}
+      >
+        <span aria-hidden="true">+</span> Nova tarefa
+      </button>
+      <dialog
+        ref={dialogRef}
+        className="task-dialog"
+        aria-labelledby="task-dialog-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          closeDialog();
+        }}
+        onClose={() => setIsOpen(false)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            closeDialog();
+          }
+        }}
+        onClick={(event) => {
+          if (event.target === dialogRef.current) closeDialog();
+        }}
+      >
+        <div className="dialog-header">
+          <div>
+            <p className="eyebrow">Adicione aos seus planos</p>
+            <h2 id="task-dialog-title">Nova tarefa</h2>
+          </div>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Fechar janela de nova tarefa"
+            onClick={closeDialog}
+            disabled={isSubmitting}
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+        <form className="task-form" onSubmit={handleSubmit}>
+          <div className="form-field">
+            <label htmlFor="task-title">Título <span>(obrigatório)</span></label>
             <input
+              ref={titleRef}
               type="text"
-              id="title"
-              className="form-control"
-              placeholder="Digite o título da tarefa..."
+              id="task-title"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                setTitleError("");
+              }}
+              aria-invalid={Boolean(titleError)}
+              aria-describedby={titleError ? "task-title-error" : undefined}
+              required
               disabled={isSubmitting}
+              placeholder="Ex.: Preparar apresentação"
             />
+            {titleError && (
+              <p className="field-error" id="task-title-error" role="alert">
+                {titleError}
+              </p>
+            )}
           </div>
-
-          <div className="mb-3">
-            <label
-              htmlFor="description"
-              className="form-label fw-semibold text-secondary"
-            >
-              Descrição
-            </label>
+          <div className="form-field">
+            <label htmlFor="task-description">Descrição <span>(opcional)</span></label>
             <textarea
-              id="description"
-              className="form-control"
-              rows="3"
-              placeholder="O que precisa ser feito?"
+              id="task-description"
+              rows="4"
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(event) => setDescription(event.target.value)}
               disabled={isSubmitting}
+              placeholder="Inclua detalhes que ajudem na execução"
             />
           </div>
-
-          <div className="row">
-            <div className="col-md-6 mb-3">
-              <label
-                htmlFor="status"
-                className="form-label fw-semibold text-secondary"
-              >
-                Status Inicial
-              </label>
+          <div className="form-row">
+            <div className="form-field">
+              <label htmlFor="task-status">Status</label>
               <select
-                id="status"
-                className="form-select"
+                id="task-status"
                 value={status}
-                onChange={(e) => setStatus(e.target.value)}
+                onChange={(event) => setStatus(event.target.value)}
                 disabled={isSubmitting}
               >
-                <option value="Pendente">⏳ Pendente</option>
-                {/* Correção: Alterado de "Em Progresso" para "Em Andamento" para alinhar com o App.js */}
-                <option value="Em Andamento">🚀 Em Andamento</option>
-                <option value="Concluída">✅ Concluída</option>
+                <option value="Pendente">Pendente</option>
+                <option value="Em andamento">Em andamento</option>
+                <option value="Concluída">Concluída</option>
               </select>
             </div>
-
-            <div className="col-md-6 mb-3">
-              <label
-                htmlFor="dueDate"
-                className="form-label fw-semibold text-secondary"
-              >
-                Data limite
-              </label>
+            <div className="form-field">
+              <label htmlFor="task-due-date">Data limite <span>(opcional)</span></label>
               <input
                 type="date"
-                id="dueDate"
-                className="form-control"
+                id="task-due-date"
                 value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
+                onChange={(event) => setDueDate(event.target.value)}
                 disabled={isSubmitting}
               />
             </div>
           </div>
-
-          <button
-            type="submit"
-            className="btn btn-primary w-100 py-2 fw-bold mt-2 shadow-sm"
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? "Criando..." : "Criar Tarefa"}
-          </button>
+          {submitError && <p className="form-error" role="alert">{submitError}</p>}
+          <div className="dialog-actions">
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={closeDialog}
+              disabled={isSubmitting}
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={isSubmitting}
+              aria-busy={isSubmitting}
+            >
+              {isSubmitting ? "Criando…" : "Criar tarefa"}
+            </button>
+          </div>
         </form>
-      </div>
-    </div>
+      </dialog>
+    </>
   );
 }
